@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>威胁狩猎示例数据</title>
+    <link href="https://cdn.bootcdn.net/ajax/libs/twitter-bootstrap/5.2.3/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        .node {
+            margin-bottom: 20px;
+            padding: 15px;
+            border-radius: 5px;
+        }
+        .user-node {
+            background-color: #ffcccc;
+        }
+        .host-node {
+            background-color: #ccccff;
+        }
+        .ip-node {
+            background-color: #ccffcc;
+        }
+        .event-node {
+            background-color: #ffffcc;
+        }
+        .relationship {
+            margin-bottom: 10px;
+            padding: 10px;
+            background-color: #f0f0f0;
+            border-radius: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container mt-4">
+        <h1 class="mb-4">威胁狩猎示例数据</h1>
+        
+        <h2>节点数据</h2>
+        <div class="row">
+            <!-- 用户节点 -->
+            <div class="col-md-6">
+                <div class="node user-node">
+                    <h3>用户: UserA</h3>
+                    <p><strong>角色:</strong> 普通用户</p>
+                    <p><strong>是否被入侵:</strong> 否</p>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="node user-node">
+                    <h3>用户: UserB</h3>
+                    <p><strong>角色:</strong> 管理员</p>
+                    <p><strong>是否被入侵:</strong> 是</p>
+                </div>
+            </div>
+            
+            <!-- 主机节点 -->
+            <div class="col-md-4">
+                <div class="node host-node">
+                    <h3>主机: Host1</h3>
+                    <p><strong>操作系统:</strong> Windows 10</p>
+                    <p><strong>IP地址:</strong> 192.168.1.101</p>
+                    <p><strong>是否被入侵:</strong> 否</p>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="node host-node">
+                    <h3>主机: Host2</h3>
+                    <p><strong>操作系统:</strong> Linux</p>
+                    <p><strong>IP地址:</strong> 192.168.1.102</p>
+                    <p><strong>是否被入侵:</strong> 是</p>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="node host-node">
+                    <h3>主机: Host3</h3>
+                    <p><strong>操作系统:</strong> Windows Server</p>
+                    <p><strong>IP地址:</strong> 192.168.1.103</p>
+                    <p><strong>是否被入侵:</strong> 否</p>
+                </div>
+            </div>
+            
+            <!-- IP节点 -->
+            <div class="col-md-6">
+                <div class="node ip-node">
+                    <h3>IP: 192.168.1.100</h3>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="node ip-node">
+                    <h3>IP: 10.0.0.1</h3>
+                </div>
+            </div>
+            
+            <!-- 事件节点 -->
+            <div class="col-md-4">
+                <div class="node event-node">
+                    <h3>事件: Failed Login</h3>
+                    <p><strong>来源IP:</strong> 10.0.0.1</p>
+                    <p><strong>时间:</strong> 当前时间</p>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="node event-node">
+                    <h3>事件: Successful Login</h3>
+                    <p><strong>来源IP:</strong> 10.0.0.1</p>
+                    <p><strong>时间:</strong> 当前时间+5分钟</p>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="node event-node">
+                    <h3>事件: Sensitive File Access</h3>
+                    <p><strong>来源IP:</strong> 10.0.0.1</p>
+                    <p><strong>时间:</strong> 当前时间+10分钟</p>
+                </div>
+            </div>
+        </div>
+        
+        <h2 class="mt-4">关系数据</h2>
+        <div class="relationships">
+            <div class="relationship">
+                <p><strong>UserA</strong> LOGGED_IN_FROM <strong>192.168.1.100</strong></p>
+            </div>
+            <div class="relationship">
+                <p><strong>UserB</strong> LOGGED_IN_FROM <strong>10.0.0.1</strong></p>
+            </div>
+            <div class="relationship">
+                <p><strong>192.168.1.100</strong> LOGGED_INTO <strong>Host1</strong> (技术: NTLM)</p>
+            </div>
+            <div class="relationship">
+                <p><strong>10.0.0.1</strong> LOGGED_INTO <strong>Host2</strong> (技术: NTLM)</p>
+            </div>
+            <div class="relationship">
+                <p><strong>Host2</strong> LOGGED_INTO <strong>Host3</strong> (技术: NTLM)</p>
+            </div>
+            <div class="relationship">
+                <p><strong>Failed Login</strong> OCCURRED_BEFORE <strong>Successful Login</strong></p>
+            </div>
+            <div class="relationship">
+                <p><strong>Successful Login</strong> OCCURRED_BEFORE <strong>Sensitive File Access</strong></p>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

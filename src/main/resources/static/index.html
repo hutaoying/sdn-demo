@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>威胁狩猎可视化</title>
+    <link href="https://cdn.bootcdn.net/ajax/libs/twitter-bootstrap/5.2.3/css/bootstrap.min.css" rel="stylesheet">
+    <link href="styles.css" rel="stylesheet">
+    <script src="https://cdn.bootcdn.net/ajax/libs/vis/4.21.0/vis.min.js"></script>
+    <style>
+        #graph-container {
+            width: 100%;
+            height: 600px;
+            border: 1px solid #ccc;
+            background-color: #f9f9f9;
+        }
+        .node-details {
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            margin-top: 20px;
+            background-color: #f5f5f5;
+        }
+        .node-property {
+            margin-bottom: 5px;
+        }
+        .node-property span {
+            font-weight: bold;
+        }
+        .node-type-user {
+            background-color: #ffcccc;
+        }
+        .node-type-ip {
+            background-color: #ccffcc;
+        }
+        .node-type-host {
+            background-color: #ccccff;
+        }
+        .node-type-event {
+            background-color: #ffffcc;
+        }
+    </style>
+</head>
+<body>
+    <div class="container mt-4">
+        <h1 class="mb-4">威胁狩猎可视化</h1>
+        
+        <div class="row">
+            <div class="col-md-9">
+                <div id="graph-container"></div>
+            </div>
+            <div class="col-md-3">
+                <div id="node-details" class="node-details d-none">
+                    <h4 id="node-title">节点详情</h4>
+                    <div id="node-properties"></div>
+                    <hr>
+                    <h5>关系</h5>
+                    <div id="node-relationships"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 全局变量
+        let network;
+        let graphData = {
+            nodes: new vis.DataSet([]),
+            edges: new vis.DataSet([])
+        };
+
+        // 节点颜色配置
+        const nodeColors = {
+            user: '#ff6666',
+            ip: '#66ff66',
+            host: '#6666ff',
+            event: '#ffff66'
+        };
+
+        // 初始化网络图
+        function initNetwork() {
+            const container = document.getElementById('graph-container');
+            
+            const options = {
+                nodes: {
+                    shape: 'dot',
+                    size: 20,
+                    font: {
+                        size: 14
+                    },
+                    borderWidth: 2
+                },
+                edges: {
+                    width: 2,
+                    arrows: {
+                        to: {
+                            enabled: true,
+                            scaleFactor: 1
+                        }
+                    },
+                    font: {
+                        size: 12,
+                        align: 'middle'
+                    },
+                    color: {
+                        color: '#848484',
+                        highlight: '#000000'
+                    }
+                },
+                physics: {
+                    stabilization: true,
+                    barnesHut: {
+                        gravitationalConstant: -2000,
+                        centralGravity: 0.1,
+                        springLength: 150,
+                        springConstant: 0.05,
+                        damping: 0.09
+                    }
+                },
+                interaction: {
+                    hover: true,
+                    tooltipDelay: 200,
+                    hideEdgesOnDrag: true,
+                    navigationButtons: true,
+                    keyboard: true
+                }
+            };
+            
+            network = new vis.Network(container, graphData, options);
+            
+            // 点击节点事件
+            network.on("click", function(params) {
+                if (params.nodes.length > 0) {
+                    const nodeId = params.nodes[0];
+                    showNodeDetails(nodeId);
+                } else {
+                    hideNodeDetails();
+                }
+            });
+        }
+
+        // 加载图数据
+        function loadGraphData() {
+            fetch('/api/visualization/graph-data')
+                .then(response => response.json())
+                .then(data => {
+                    // 处理节点
+                    const nodes = data.nodes.map(node => {
+                        return {
+                            id: node.id,
+                            label: node.label,
+                            title: generateNodeTooltip(node),
+                            color: nodeColors[node.type],
+                            type: node.type,
+                            properties: node.properties
+                        };
+                    });
+                    
+                    // 处理边
+                    const edges = data.edges.map(edge => {
+                        return {
+                            id: edge.id,
+                            from: edge.source,
+                            to: edge.target,
+                            label: edge.label,
+                            properties: edge.properties || {}
+                        };
+                    });
+                    
+                    // 更新数据
+                    graphData.nodes.clear();
+                    graphData.nodes.add(nodes);
+                    graphData.edges.clear();
+                    graphData.edges.add(edges);
+                })
+                .catch(error => console.error('Error loading graph data:', error));
+        }
+
+        // 生成节点提示
+        function generateNodeTooltip(node) {
+            let tooltip = `<div class="node-type-${node.type}"><strong>${node.label}</strong><br>类型: ${node.type}<br>`;
+            
+            if (node.properties) {
+                for (const [key, value] of Object.entries(node.properties)) {
+                    tooltip += `${key}: ${value}<br>`;
+                }
+            }
+            
+            tooltip += '</div>';
+            return tooltip;
+        }
+
+        // 显示节点详情
+        function showNodeDetails(nodeId) {
+            const node = graphData.nodes.get(nodeId);
+            if (!node) return;
+            
+            // 显示节点详情面板
+            const detailsPanel = document.getElementById('node-details');
+            detailsPanel.classList.remove('d-none');
+            
+            // 设置标题
+            document.getElementById('node-title').textContent = `${node.label} (${node.type})`;
+            
+            // 显示属性
+            const propertiesContainer = document.getElementById('node-properties');
+            propertiesContainer.innerHTML = '';
+            
+            if (node.properties) {
+                for (const [key, value] of Object.entries(node.properties)) {
+                    const propertyDiv = document.createElement('div');
+                    propertyDiv.className = 'node-property';
+                    propertyDiv.innerHTML = `<span>${key}:</span> ${value}`;
+                    propertiesContainer.appendChild(propertyDiv);
+                }
+            }
+            
+            // 加载关系
+            loadNodeRelationships(nodeId);
+        }
+
+        // 隐藏节点详情
+        function hideNodeDetails() {
+            document.getElementById('node-details').classList.add('d-none');
+        }
+
+        // 加载节点关系
+        function loadNodeRelationships(nodeId) {
+            const node = graphData.nodes.get(nodeId);
+            if (!node) return;
+            
+            const [type, id] = nodeId.split('_');
+            
+            fetch(`/api/visualization/entity/${type}/${id}/relationships`)
+                .then(response => response.json())
+                .then(relationships => {
+                    const relationshipsContainer = document.getElementById('node-relationships');
+                    relationshipsContainer.innerHTML = '';
+                    
+                    if (relationships.length === 0) {
+                        relationshipsContainer.innerHTML = '<p>没有关系</p>';
+                        return;
+                    }
+                    
+                    const relationshipsList = document.createElement('ul');
+                    relationshipsList.className = 'list-group';
+                    
+                    relationships.forEach(rel => {
+                        const sourceNode = graphData.nodes.get(rel.source);
+                        const targetNode = graphData.nodes.get(rel.target);
+                        
+                        if (sourceNode && targetNode) {
+                            const listItem = document.createElement('li');
+                            listItem.className = 'list-group-item';
+                            listItem.innerHTML = `
+                                <strong>${sourceNode.label}</strong> 
+                                <span class="badge bg-secondary">${rel.label}</span> 
+                                <strong>${targetNode.label}</strong>
+                            `;
+                            relationshipsList.appendChild(listItem);
+                        }
+                    });
+                    
+                    relationshipsContainer.appendChild(relationshipsList);
+                })
+                .catch(error => console.error('Error loading relationships:', error));
+        }
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            initNetwork();
+            loadGraphData();
+        });
+    </script>
+</body>
+</html>

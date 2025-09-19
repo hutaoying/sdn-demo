@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>威胁狩猎实时数据</title>
+    <link href="https://cdn.bootcdn.net/ajax/libs/twitter-bootstrap/5.2.3/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.bootcdn.net/ajax/libs/vis/4.21.0/vis.min.js"></script>
+    <style>
+        #graph-container {
+            width: 100%;
+            height: 600px;
+            border: 1px solid #ccc;
+            background-color: #f9f9f9;
+        }
+        .node-details {
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            margin-top: 20px;
+            background-color: #f5f5f5;
+            display: none;
+        }
+        .loading {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 600px;
+            font-size: 24px;
+            color: #666;
+        }
+        .user-node { background-color: #ffcccc; }
+        .host-node { background-color: #ccccff; }
+        .ip-node { background-color: #ccffcc; }
+        .event-node { background-color: #ffffcc; }
+    </style>
+</head>
+<body>
+    <div class="container mt-4">
+        <h1 class="mb-4">威胁狩猎实时数据可视化</h1>
+        
+        <div class="row mb-3">
+            <div class="col-md-12">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <button id="init-data" class="btn btn-primary">初始化数据</button>
+                        <button id="refresh-data" class="btn btn-success ms-2">刷新数据</button>
+                    </div>
+                    <div>
+                        <span class="badge bg-danger me-2">用户</span>
+                        <span class="badge bg-primary me-2">主机</span>
+                        <span class="badge bg-success me-2">IP</span>
+                        <span class="badge bg-warning">事件</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="row">
+            <div class="col-md-12">
+                <div id="graph-container">
+                    <div class="loading">加载中...</div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="row mt-3">
+            <div class="col-md-12">
+                <div id="node-details" class="node-details">
+                    <h3 id="detail-title">节点详情</h3>
+                    <div id="detail-content"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const container = document.getElementById('graph-container');
+            const nodeDetails = document.getElementById('node-details');
+            const detailTitle = document.getElementById('detail-title');
+            const detailContent = document.getElementById('detail-content');
+            const initDataBtn = document.getElementById('init-data');
+            const refreshDataBtn = document.getElementById('refresh-data');
+            
+            let network = null;
+            
+            // 初始化数据按钮点击事件
+            initDataBtn.addEventListener('click', function() {
+                // 显示加载提示
+                container.innerHTML = '<div class="loading">正在初始化数据...</div>';
+                
+                fetch('/api/data/initialize', {
+                    method: 'POST'
+                })
+                .then(response => {
+                    if (response.ok) {
+                        alert('数据初始化成功！');
+                        loadGraphData();
+                    } else {
+                        alert('数据初始化失败，请查看控制台错误信息');
+                        console.error('数据初始化失败:', response.statusText);
+                        // 如果API调用失败，使用演示数据
+                        useDemoData();
+                    }
+                })
+                .catch(error => {
+                    console.error('初始化数据出错:', error);
+                    alert('初始化数据出错，请查看控制台');
+                    // 如果API调用失败，使用演示数据
+                    useDemoData();
+                });
+            });
+            
+            // 刷新数据按钮点击事件
+            refreshDataBtn.addEventListener('click', loadGraphData);
+            
+            // 加载图形数据
+            function loadGraphData() {
+                container.innerHTML = '<div class="loading">加载中...</div>';
+                
+                fetch('/api/visualization/graph-data')
+                    .then(response => {
+                        if (!response.ok) {
+                            throw new Error('网络响应不正常');
+                        }
+                        return response.json();
+                    })
+                    .then(data => {
+                        container.innerHTML = '';
+                        renderGraph(data);
+                    })
+                    .catch(error => {
+                        console.error('获取数据出错:', error);
+                        container.innerHTML = `<div class="alert alert-danger">加载数据失败: ${error.message}</div>`;
+                        
+                        // 如果API调用失败，使用演示数据
+                        useDemoData();
+                    });
+            }
+            
+            // 使用演示数据（当API调用失败时）
+            function useDemoData() {
+                const demoData = {
+                    nodes: [
+                        { id: 'user_1', label: 'UserA', type: 'user', properties: { name: 'UserA', role: '普通用户', compromised: false } },
+                        { id: 'user_2', label: 'UserB', type: 'user', properties: { name: 'UserB', role: '管理员', compromised: true } },
+                        { id: 'host_1', label: 'Host1', type: 'host', properties: { name: 'Host1', os: 'Windows 10', ip: '192.168.1.101', compromised: false } },
+                        { id: 'host_2', label: 'Host2', type: 'host', properties: { name: 'Host2', os: 'Linux', ip: '192.168.1.102', compromised: true } },
+                        { id: 'host_3', label: 'Host3', type: 'host', properties: { name: 'Host3', os: 'Windows Server', ip: '192.168.1.103', compromised: false } },
+                        { id: 'ip_1', label: '192.168.1.100', type: 'ip', properties: { address: '192.168.1.100' } },
+                        { id: 'ip_2', label: '10.0.0.1', type: 'ip', properties: { address: '10.0.0.1' } },
+                        { id: 'event_1', label: 'Failed Login', type: 'event', properties: { name: 'Failed Login', sourceIp: '10.0.0.1', timestamp: '当前时间' } },
+                        { id: 'event_2', label: 'Successful Login', type: 'event', properties: { name: 'Successful Login', sourceIp: '10.0.0.1', timestamp: '当前时间+5分钟' } },
+                        { id: 'event_3', label: 'Sensitive File Access', type: 'event', properties: { name: 'Sensitive File Access', sourceIp: '10.0.0.1', timestamp: '当前时间+10分钟' } }
+                    ],
+                    edges: [
+                        { from: 'user_1', to: 'ip_1', label: 'LOGGED_IN_FROM' },
+                        { from: 'user_2', to: 'ip_2', label: 'LOGGED_IN_FROM' },
+                        { from: 'ip_1', to: 'host_1', label: 'LOGGED_INTO', properties: { technique: 'NTLM' } },
+                        { from: 'ip_2', to: 'host_2', label: 'LOGGED_INTO', properties: { technique: 'NTLM' } },
+                        { from: 'host_2', to: 'host_3', label: 'LOGGED_INTO', properties: { technique: 'NTLM' } },
+                        { from: 'event_1', to: 'event_2', label: 'OCCURRED_BEFORE' },
+                        { from: 'event_2', to: 'event_3', label: 'OCCURRED_BEFORE' }
+                    ]
+                };
+                
+                container.innerHTML = '';
+                renderGraph(demoData);
+                
+                // 显示提示信息
+                const alertDiv = document.createElement('div');
+                alertDiv.className = 'alert alert-warning mt-3';
+                alertDiv.innerHTML = '注意：当前显示的是演示数据，而非实际数据库数据。请确保Neo4j数据库已启动并正确配置。';
+                container.parentNode.insertBefore(alertDiv, container.nextSibling);
+            }
+            
+            // 渲染图形
+            function renderGraph(data) {
+                // 创建节点
+                const nodes = new vis.DataSet(data.nodes.map(node => {
+                    let color;
+                    switch(node.type) {
+                        case 'user': color = '#ffcccc'; break;
+                        case 'host': color = '#ccccff'; break;
+                        case 'ip': color = '#ccffcc'; break;
+                        case 'event': color = '#ffffcc'; break;
+                        default: color = '#eeeeee';
+                    }
+                    
+                    // 如果节点被入侵，添加红色边框
+                    let borderWidth = 1;
+                    let borderColor = '#666';
+                    if (node.properties && node.properties.compromised === true) {
+                        borderWidth = 3;
+                        borderColor = '#ff0000';
+                    }
+                    
+                    return {
+                        id: node.id,
+                        label: node.label,
+                        title: getNodeTooltip(node),
+                        color: { background: color, border: borderColor },
+                        borderWidth: borderWidth,
+                        font: { size: 14 },
+                        shape: getNodeShape(node.type),
+                        data: node
+                    };
+                }));
+                
+                // 创建边
+                const edges = new vis.DataSet(data.edges.map(edge => {
+                    return {
+                        from: edge.from,
+                        to: edge.to,
+                        label: edge.label,
+                        arrows: 'to',
+                        font: { size: 12, align: 'middle' },
+                        data: edge
+                    };
+                }));
+                
+                // 创建网络
+                const options = {
+                    nodes: {
+                        shape: 'box',
+                        margin: 10,
+                        widthConstraint: {
+                            maximum: 150
+                        }
+                    },
+                    edges: {
+                        smooth: {
+                            type: 'continuous',
+                            forceDirection: 'none',
+                            roundness: 0.2
+                        }
+                    },
+                    physics: {
+                        stabilization: true,
+                        barnesHut: {
+                            gravitationalConstant: -2000,
+                            centralGravity: 0.1,
+                            springLength: 150,
+                            springConstant: 0.04,
+                            damping: 0.09
+                        }
+                    },
+                    interaction: {
+                        hover: true,
+                        tooltipDelay: 200
+                    }
+                };
+                
+                network = new vis.Network(container, { nodes, edges }, options);
+                
+                // 点击节点显示详情
+                network.on('click', function(params) {
+                    if (params.nodes.length > 0) {
+                        const nodeId = params.nodes[0];
+                        const node = nodes.get(nodeId);
+                        showNodeDetails(node);
+                    } else {
+                        hideNodeDetails();
+                    }
+                });
+            }
+            
+            // 获取节点形状
+            function getNodeShape(type) {
+                switch(type) {
+                    case 'user': return 'icon';
+                    case 'host': return 'box';
+                    case 'ip': return 'diamond';
+                    case 'event': return 'dot';
+                    default: return 'ellipse';
+                }
+            }
+            
+            // 获取节点提示信息
+            function getNodeTooltip(node) {
+                let tooltip = `<div style="padding:5px;"><strong>${node.label}</strong><br>类型: ${getNodeTypeName(node.type)}`;
+                
+                if (node.properties) {
+                    for (const [key, value] of Object.entries(node.properties)) {
+                        if (key !== 'name' && key !== 'address') {
+                            tooltip += `<br>${getPropertyName(key)}: ${value}`;
+                        }
+                    }
+                }
+                
+                tooltip += '</div>';
+                return tooltip;
+            }
+            
+            // 显示节点详情
+            function showNodeDetails(node) {
+                const nodeData = node.data;
+                detailTitle.textContent = `${getNodeTypeName(nodeData.type)}详情: ${nodeData.label}`;
+                
+                let content = '<table class="table table-bordered">';
+                content += '<thead><tr><th>属性</th><th>值</th></tr></thead>';
+                content += '<tbody>';
+                
+                if (nodeData.properties) {
+                    for (const [key, value] of Object.entries(nodeData.properties)) {
+                        content += `<tr><td>${getPropertyName(key)}</td><td>${value}</td></tr>`;
+                    }
+                }
+                
+                content += '</tbody></table>';
+                detailContent.innerHTML = content;
+                nodeDetails.style.display = 'block';
+            }
+            
+            // 隐藏节点详情
+            function hideNodeDetails() {
+                nodeDetails.style.display = 'none';
+            }
+            
+            // 获取节点类型名称
+            function getNodeTypeName(type) {
+                switch(type) {
+                    case 'user': return '用户';
+                    case 'host': return '主机';
+                    case 'ip': return 'IP地址';
+                    case 'event': return '事件';
+                    default: return '未知类型';
+                }
+            }
+            
+            // 获取属性名称
+            function getPropertyName(key) {
+                const propertyNames = {
+                    'name': '名称',
+                    'role': '角色',
+                    'compromised': '是否被入侵',
+                    'os': '操作系统',
+                    'ip': 'IP地址',
+                    'address': '地址',
+                    'sourceIp': '来源IP',
+                    'timestamp': '时间戳',
+                    'technique': '技术'
+                };
+                
+                return propertyNames[key] || key;
+            }
+            
+            // 初始加载
+            loadGraphData();
+        });
+    </script>
+</body>
+</html>
